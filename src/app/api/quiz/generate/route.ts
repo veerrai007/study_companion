@@ -10,34 +10,50 @@ import mongoose from "mongoose";
 
 export async function POST(request: NextRequest) {
 
-    try {        
-        
-        await dbConnect()
-        
+    try {
+
+        await dbConnect();
+
+        // ── Authorization ─────────────────────────────────────────────
         const session = await getServerSession(authOptions);
         const userId = session?.user.id;
+        if (!userId) {
+            return Response.json({
+                success: false,
+                message: "Unauthorized",
+            }, { status: 401 });
+        }
         const user = new mongoose.Types.ObjectId(userId);
 
         const formData = await request.formData();
         const documentId = formData.get('documentId') as string;
         const questionCount = formData.get('questionCount') as string;
         const difficulty = formData.get('difficulty') as string;
-        
+
+        if (!documentId) {
+            return Response.json({
+                success: false,
+                message: 'documentId is required',
+            }, { status: 400 });
+        }
+
+        // ── IDOR fix: verify the document belongs to this user ────────
         const document = await DocumentModel.findOne({
-            _id: documentId
+            _id: documentId,
+            user: user,          // ← ensures ownership
         });
 
         if (!document) {
             return Response.json({
                 success: false,
-                message: 'Document not found'
+                message: 'Document not found',
             }, { status: 404 });
         }
 
         if (!document.isProcessed || !document.content) {
             return Response.json({
                 success: false,
-                message: 'Document is still being processed or has no content'
+                message: 'Document is still being processed or has no content',
             }, { status: 400 });
         }
 
@@ -53,7 +69,15 @@ export async function POST(request: NextRequest) {
             document: documentId,
             topic: `Quiz: ${document.topic}`,
             subject: document.subject,
-            questions: quizData.questions.map((q: any) => ({
+            questions: quizData.questions.map((q: {
+                question: string;
+                type: string;
+                options?: string[];
+                correctAnswer: string;
+                explanation: string;
+                difficulty: string;
+                topic: string;
+            }) => ({
                 question: q.question,
                 type: q.type,
                 options: q.options || [],
@@ -74,6 +98,7 @@ export async function POST(request: NextRequest) {
         return Response.json({
             success: true,
             message: 'Quiz generated successfully',
+            data: { quizId: quiz._id },
         }, { status: 201 });
 
     } catch (error) {

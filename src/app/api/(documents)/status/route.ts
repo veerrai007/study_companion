@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
         const session = await getServerSession(authOptions);
         const user = session?.user.id;
         if (!user) {
-            return Response.json({ success: false, message: "User not logged in" }, { status: 401 });
+            return Response.json({ success: false, message: "Unauthorized" }, { status: 401 });
         }
         const mongooseID = new mongoose.Types.ObjectId(user);
 
@@ -21,6 +21,7 @@ export async function GET(request: NextRequest) {
             return Response.json({ success: false, message: "Document ID is required" }, { status: 400 });
         }
 
+        // Ownership check: only return status for documents that belong to this user
         const document = await DocumentModel.findOne({ user: mongooseID, _id: id });
 
         if (!document) {
@@ -29,13 +30,17 @@ export async function GET(request: NextRequest) {
 
         return Response.json({
             success: true,
-            data: { 
+            data: {
                 isProcessed: document.isProcessed,
+                // status field drives the state machine on the frontend
+                status: document.status,          // 'pending' | 'processing' | 'completed' | 'failed'
+                processingError: document.processingError ?? null,
                 document: document.isProcessed ? document : undefined
             }
         }, { status: 200 });
 
     } catch (error) {
+        console.error("Status check error:", error);
         return Response.json({ success: false, message: "Failed to fetch status" }, { status: 500 });
     }
 }

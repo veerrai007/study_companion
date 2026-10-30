@@ -58,6 +58,12 @@ export const documentSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
+    // State machine: pending → processing → completed | failed
+    status: {
+        type: String,
+        enum: ['pending', 'processing', 'completed', 'failed'],
+        default: 'pending',
+    },
     processingError: {
         type: String
     },
@@ -72,6 +78,10 @@ export const documentSchema = new mongoose.Schema({
 }, {
     timestamps: true
 })
+
+// Indexes for high performance queries
+documentSchema.index({ user: 1, createdAt: -1 });
+documentSchema.index({ user: 1, status: 1 });
 
 const DocumentModel = mongoose.models.Document || mongoose.model('Document', documentSchema)
 

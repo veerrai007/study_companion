@@ -18,24 +18,28 @@ export const authOptions: NextAuthOptions = {
                 password: { label: "Password", type: "password" }
             },
 
-            async authorize(credentials: any) {
+            async authorize(credentials: Record<"email" | "password", string> | undefined) {
 
-                try {                    
+                try {
                     await dbConnect();
                     const user = await UserModel.findOne({ email: credentials?.email })
+
+                    // Use a unified error to prevent user enumeration
+                    const INVALID_MSG = "Invalid email or password";
+
                     if (!user) {
-                        throw new Error("Invalid Credentials!");
+                        throw new Error(INVALID_MSG);
                     }
-                    const passwordMatch = await bcrypt.compare(credentials.password, user.password);
-                    if (passwordMatch) {
-                        return user;
-                    } else {
-                        throw new Error("Incorrect Password!");
+                    const passwordMatch = await bcrypt.compare(credentials?.password ?? '', user.password);
+                    if (!passwordMatch) {
+                        throw new Error(INVALID_MSG);
                     }
-                } 
-                catch (error: any) {
-                    console.log(error.message);
-                    throw new Error(error.message);
+                    return user;
+                }
+                catch (error: unknown) {
+                    const message = error instanceof Error ? error.message : "Authentication failed";
+                    console.error("Auth error:", message);
+                    throw new Error(message);
                 }
             }
         })

@@ -1,7 +1,7 @@
 'use client'
 import { useRouter } from 'next/navigation'
 import { Controller, useForm } from "react-hook-form"
-import { signupSchema } from '@/schema/signupSchema'
+import { signupSchema } from '@/schema/SignupSchema'
 import { zodResolver } from "@hookform/resolvers/zod"
 import z from 'zod'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
@@ -13,7 +13,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { Mail, Lock, Sparkles, BookOpen, Eye, EyeOff, User } from "lucide-react"
 
-export default function page() {
+export default function Page() {
 
     const router = useRouter();
     const [loading,setLoading] = useState(false);
@@ -22,9 +22,9 @@ export default function page() {
     const form = useForm<z.infer<typeof signupSchema>>({
         resolver: zodResolver(signupSchema),
         defaultValues: {
-            name: "Sample",
-            email: "sample@gmail.com",
-            password: "123456"
+            name: "",
+            email: "",
+            password: ""
         },
     })
 
@@ -34,26 +34,26 @@ export default function page() {
 
             const res = await fetch('/api/sign-up', {
                 headers: {
-                    contentType: 'application/json'
+                    'Content-Type': 'application/json'
                 },
                 method: 'POST',
                 body: JSON.stringify({ name: data.name, email: data.email, password: data.password })
             })
 
             setLoading(false);
+            const resData = await res.json().catch(() => ({}));
             
-            if (res.status == 200) {
-                toast.success(res.statusText,{description: "Please Login to your account",position:"top-center",richColors:true})
-                router.push('/sign-in')
-            } 
-            else {                
-                toast.warning(res.statusText,{position:"top-center",richColors:true})
+            if (res.ok) {
+                toast.success(resData.message || "Account created!", { description: "Please log in to your account", position: "top-center", richColors: true });
+                router.push('/sign-in');
+            } else {                
+                toast.warning(resData.message || "Registration failed", { position: "top-center", richColors: true });
             }
 
-        } catch (error: any) {
+        } catch (error) {
             setLoading(false);
-            console.log(error.message);
-            toast.error("Something went wrong!",{description:"Please try again after some time!",position:"top-center",richColors:true})
+            console.error("Sign-up error:", error);
+            toast.error("Something went wrong!", { description: "Please try again after some time!", position: "top-center", richColors: true });
         }
     }
 

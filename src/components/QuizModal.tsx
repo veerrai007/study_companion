@@ -46,7 +46,7 @@ export default function GenerateQuiz({ id }: Props) {
                     } else {
                         reject({ value: result.message })
                     }
-                } catch (error: any) {
+                } catch {
                     reject({ value: `Error: Bad Request!` })
                 }
             }),

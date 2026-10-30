@@ -2,7 +2,7 @@
 import { documentSchema } from '@/models/Document'
 import ApiResponse from '@/types/ApiResponse'
 import { useParams } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { InferSchemaType } from "mongoose";
 import GenerateQuiz from '@/components/QuizModal'
 import Link from 'next/link'
@@ -19,27 +19,29 @@ export default function DocumentDetailPage() {
     const [documentt, setDocument] = useState<DocumentType>()
     const [loading, setLoading] = useState(true)
 
-    const fetchAll = async () => {
+    const fetchAll = useCallback(async () => {
+        if (!id) return;
         try {
-            const res = await fetch(`/api/document-detail?id=${param.id}`, {
+            setLoading(true);
+            const res = await fetch(`/api/document-detail?id=${id}`, {
                 method: "GET",
-            })
-            const result: ApiResponse = await res.json()
-            const doc = result?.data?.documentt
+            });
+            const result: ApiResponse = await res.json();
+            const doc = result?.data?.document || result?.data?.documentt;
 
-            if (doc && typeof (doc) === 'object') {
-                setDocument(doc as DocumentType)
+            if (doc && typeof doc === 'object') {
+                setDocument(doc as DocumentType);
             }
         } catch (error) {
-            console.error("Error fetching document details:", error)
+            console.error("Error fetching document details:", error);
         } finally {
-            setLoading(false)
+            setLoading(false);
         }
-    }
+    }, [id]);
 
     useEffect(() => {
-        fetchAll()
-    }, [param.id])
+        fetchAll();
+    }, [fetchAll]);
 
     if (loading) {
         return (

@@ -16,10 +16,25 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+interface RecentDoc {
+  id: string;
+  title: string;
+  date: string | Date;
+  pages?: number;
+}
+
+interface DashboardData {
+  totalDocuments: number;
+  totalQuizzesTaken: number;
+  averageScore: number;
+  studyStreak: number;
+  recentDocs: RecentDoc[];
+}
+
 export default function DashboardPage() {
   const { data: session } = useSession();
   const [mounted, setMounted] = useState(false);
-  const [dashboardData, setDashboardData] = useState<any>(null);
+  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -74,13 +89,6 @@ export default function DashboardPage() {
             <PlusCircle size={18} />
             <span>New Study Material</span>
           </Link>
-          <button 
-            onClick={() => signOut()} 
-            className="flex items-center justify-center p-2.5 rounded-full bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 hover:bg-red-200 dark:hover:bg-red-900/50 transition-colors"
-            title="Logout"
-          >
-            <LogOut size={20} />
-          </button>
         </div>
       </div>
 
@@ -127,7 +135,7 @@ export default function DashboardPage() {
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
               </div>
             ) : recentDocs.length > 0 ? (
-              recentDocs.map((doc: any) => (
+              recentDocs.map((doc: RecentDoc) => (
                 <div key={doc.id} className="group flex items-center justify-between p-4 rounded-2xl hover:bg-neutral-50 dark:hover:bg-neutral-800/50 border border-transparent hover:border-neutral-200 dark:hover:border-neutral-800 transition-all cursor-pointer">
                   <div className="flex items-center gap-4">
                     <div className="p-3 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-xl">
@@ -148,7 +156,10 @@ export default function DashboardPage() {
                   </div>
                   <div className="opacity-0 group-hover:opacity-100 transition-opacity">
                     <button className="px-4 py-2 text-sm font-medium bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-full shadow-sm hover:shadow">
-                      Review
+                      <Link href={`/document-detail/${doc.id}`}>Review</Link>
+                    </button>
+                    <button className="px-4 py-2 text-sm font-medium bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-full shadow-sm hover:shadow">
+                      <Link href={`/quizzes/${doc.id}`}>Quizzes</Link>
                     </button>
                   </div>
                 </div>
@@ -184,7 +195,7 @@ export default function DashboardPage() {
               <ChevronRight size={18} className="opacity-50 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
             </Link>
             
-            <Link href="/quiz" className="flex items-center gap-3 w-full p-4 bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/10 rounded-2xl transition-all hover:translate-x-1 group">
+            <Link href="/documentPage" className="flex items-center gap-3 w-full p-4 bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/10 rounded-2xl transition-all hover:translate-x-1 group">
               <div className="p-2 bg-white/20 rounded-lg">
                 <BrainCircuit size={20} className="text-white" />
               </div>

@@ -47,13 +47,13 @@ export default function Home() {
               <ArrowRight className="w-5 h-5 relative z-10 group-hover:translate-x-1 transition-transform" />
             </Link>
             
-            <Link 
+            {/* <Link 
               href="/documentPage" 
               className="group flex items-center justify-center gap-2 px-8 py-4 bg-background border-2 border-border text-foreground font-semibold rounded-full hover:bg-muted/50 hover:border-muted-foreground/30 transition-all duration-300 w-full sm:w-auto"
             >
               <FileText className="w-5 h-5 group-hover:-rotate-6 transition-transform" />
               <span>View Sample Docs</span>
-            </Link>
+            </Link> */}
           </div>
         </div>
       </section>

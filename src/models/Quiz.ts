@@ -1,5 +1,26 @@
 import mongoose from "mongoose";
 
+export interface IQuizAnswer {
+  questionId?: mongoose.Types.ObjectId;
+  userAnswer?: string;
+  isCorrect?: boolean;
+  timeTaken?: number;
+}
+
+export interface IQuizAttempt {
+  attemptNumber?: number;
+  startedAt?: Date;
+  completedAt?: Date;
+  answers?: IQuizAnswer[];
+  score?: {
+    correct?: number;
+    total?: number;
+    percentage?: number;
+  };
+  timeSpent?: number;
+  feedback?: string;
+}
+
 export const questionSchema = new mongoose.Schema({
   question: {
     type: String,
@@ -83,6 +104,11 @@ export const quizSchema = new mongoose.Schema({
 }, {
   timestamps: true
 });
+
+// Indexes for high performance queries
+quizSchema.index({ user: 1, createdAt: -1 });
+quizSchema.index({ document: 1, createdAt: -1 });
+quizSchema.index({ user: 1, document: 1 });
 
 const QuizModel = mongoose.models.Quiz || mongoose.model('Quiz', quizSchema);
 

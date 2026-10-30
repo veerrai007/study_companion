@@ -3,7 +3,7 @@ import { useState } from "react"
 import { signIn } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { Controller, useForm } from "react-hook-form"
-import { loginSchema } from '@/schema/loginSchema'
+import { loginSchema } from '@/schema/LoginSchema'
 import { zodResolver } from "@hookform/resolvers/zod"
 import z from 'zod'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
@@ -14,7 +14,7 @@ import { Spinner } from "@/components/ui/spinner"
 import Link from "next/link"
 import { Mail, Lock, Sparkles, BookOpen, Eye, EyeOff } from "lucide-react"
 
-export default function page() {
+export default function Page() {
   const router = useRouter()
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -22,8 +22,8 @@ export default function page() {
   const form = useForm<z.infer<typeof loginSchema>>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      email: "sample@gmail.com",
-      password: "123456"
+      email: "",
+      password: ""
     },
   })
 
@@ -43,7 +43,7 @@ export default function page() {
         toast.success("Successfully Logged In!", { position: "top-center", richColors: true })
         router.replace('/documentPage')
       }
-    } catch (error: any) {
+    } catch {
       setLoading(false);
       toast.error("Something went wrong!", { description: "Please try again after some time!", position: "top-center", richColors: true })
     }
@@ -154,7 +154,7 @@ export default function page() {
             </div>
 
             <p className="text-center text-sm text-neutral-500 dark:text-neutral-400 mt-6 animate-in fade-in duration-1000">
-              Don't have an account?{' '}
+              Don&apos;t have an account?{' '}
               <Link href="/sign-up" className="font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-400 hover:underline transition-all">
                 Sign up
               </Link>

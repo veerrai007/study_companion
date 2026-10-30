@@ -1,294 +1,273 @@
 'use client'
-import { quizSchema } from "@/models/Quiz";
 import ApiResponse, { PaginationType } from "@/types/ApiResponse";
-import { BarChart3, BookOpen, Brain, Calendar, Clock, Filter, Play, Plus, Search, Target } from "lucide-react";
-import { InferSchemaType } from "mongoose";
+import { BookOpen, Brain, Calendar, Filter, Play, Plus, Search, Target, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-export default function page() {
+export interface QuizItem {
+    _id: string;
+    topic: string;
+    subject?: string;
+    totalAttempts: number;
+    questions?: unknown[];
+    attempts?: {
+        completedAt?: string | Date;
+        score?: {
+            percentage?: number;
+        };
+    }[];
+    createdAt: string | Date;
+}
 
-    type QuizType = InferSchemaType<typeof quizSchema>
-
-    const param = useParams()
+export default function Page() {
+    const param = useParams();
     const id = param.id?.toString() || "";
 
-    const [isLoading, setisLoading] = useState(false);
-    const [quizzes, setQuizzes] = useState<QuizType[]>([])
+    const [isLoading, setIsLoading] = useState(false);
+    const [quizzes, setQuizzes] = useState<QuizItem[]>([]);
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedSubject, setSelectedSubject] = useState('');
     const [sortBy, setSortBy] = useState('createdAt');
     const [currentPage, setCurrentPage] = useState(1);
-    const [pagination, setPagination] = useState<PaginationType>()
+    const [pagination, setPagination] = useState<PaginationType>();
 
-    const fetchAll = async () => {
-        setisLoading(true)
-        const res = await fetch(`/api/quiz/get-all`, {
-            method: "POST",
-            headers: {
-                contentType: 'application/json'
-            },
-            body: JSON.stringify({
-                page: currentPage,
-                limit: 12,
-                subject: selectedSubject,
-                documentId: id
-            })
-        })
-        const result: ApiResponse = await res.json()
-        const quizArray = result?.data?.quizzes
-        console.log(quizArray);
-        const paginationData = result?.data?.pagination
-        console.log(paginationData);
-        setisLoading(false)
-        //@ts-ignore
-        setQuizzes(quizArray)
-        setPagination(paginationData)
-    }
+    const fetchAll = useCallback(async () => {
+        if (!id) return;
+        setIsLoading(true);
+        try {
+            const res = await fetch(`/api/quiz/get-all`, {
+                method: "POST",
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    page: currentPage,
+                    limit: 12,
+                    subject: selectedSubject,
+                    documentId: id
+                })
+            });
+            const result: ApiResponse = await res.json();
+            const quizArray = result?.data?.quizzes;
+            const paginationData = result?.data?.pagination;
+            
+            if (quizArray && Array.isArray(quizArray)) {
+                setQuizzes(quizArray as unknown as QuizItem[]);
+            }
+            if (paginationData) {
+                setPagination(paginationData);
+            }
+        } catch (error) {
+            console.error("Error fetching quizzes:", error);
+        } finally {
+            setIsLoading(false);
+        }
+    }, [id, currentPage, selectedSubject]);
 
     useEffect(() => {
         fetchAll();
-    }, [])
+    }, [fetchAll]);
 
-    //@ts-ignore
     const subjects = [...new Set(quizzes.map(quiz => quiz.subject).filter(Boolean))];
 
+    const filteredQuizzes = quizzes.filter(quiz => {
+        const matchesSearch = quiz.topic.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                              (quiz.subject && quiz.subject.toLowerCase().includes(searchTerm.toLowerCase()));
+        return matchesSearch;
+    }).sort((a, b) => {
+        if (sortBy === 'attempts') return (b.totalAttempts || 0) - (a.totalAttempts || 0);
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+
     return (
-        <div className="space-y-6 min-w-full min-h-screen p-3">
+        <div className="space-y-6 min-w-full min-h-screen p-4 md:p-8 bg-neutral-50 text-neutral-900">
             {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold text-black">Quizzes</h1>
-                    <p className="text-black mt-1">Test your knowledge with AI-generated quizzes</p>
+                    <h1 className="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-purple-600 to-indigo-600">Quizzes</h1>
+                    <p className="text-neutral-500 mt-1">Test your knowledge with AI-generated quizzes</p>
                 </div>
                 <Link
                     href="/documentPage"
-                    className="mt-4 sm:mt-0 inline-flex items-center px-4 py-2 border border-transparent text-lg font-medium rounded-md text-red bg-white hover:bg-gray-300 transition-colors"
+                    className="inline-flex items-center px-5 py-2.5 rounded-xl font-medium text-white bg-purple-600 hover:bg-purple-700 transition-colors shadow-sm shadow-purple-500/20"
                 >
-                    <Plus className="h-4 w-4 mr-2" />
-                    Create Quiz
+                    <Plus className="h-5 w-5 mr-2" />
+                    Back to Documents
                 </Link>
             </div>
 
             {/* Filters */}
-            <div className="bg-gray-200 rounded-lg shadow-sm p-4">
-                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between space-y-4 lg:space-y-0 lg:space-x-4">
+            <div className="bg-white border border-neutral-200/80 rounded-2xl p-6 shadow-sm">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     {/* Search */}
-                    <div className="flex-1 max-w-md">
-                        <div className="relative">
-                            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-                            <input
-                                type="text"
-                                placeholder="Search quizzes..."
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                className="pl-10 pr-4 py-2 text-white bg-black w-full border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
-                            />
-                        </div>
+                    <div className="relative">
+                        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400 h-5 w-5" />
+                        <input
+                            type="text"
+                            placeholder="Search quizzes..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="w-full pl-10 pr-4 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:bg-white transition-all text-sm"
+                        />
                     </div>
 
-                    <div className="flex flex-col sm:flex-row sm:items-center space-y-2 sm:space-y-0 sm:space-x-4">
-                        {/* Subject Filter */}
-                        <div className="flex items-center space-x-2">
-                            <Filter className="h-4 w-4 text-gray-900" />
-                            <select
-                                value={selectedSubject}
-                                onChange={(e) => setSelectedSubject(e.target.value)}
-                                className="border border-gray-300 bg-black  rounded-lg px-3 text-white py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
-                            >
-                                <option value="">All Subjects</option>
-                                {subjects.map(subject => (
-                                    <option key={subject} value={subject || ''}>{subject}</option>
-                                ))}
-                            </select>
-                        </div>
+                    {/* Subject Filter */}
+                    <div className="relative">
+                        <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400 h-5 w-5" />
+                        <select
+                            value={selectedSubject}
+                            onChange={(e) => {
+                                setSelectedSubject(e.target.value);
+                                setCurrentPage(1);
+                            }}
+                            className="w-full pl-10 pr-4 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:bg-white transition-all text-sm"
+                        >
+                            <option value="">All Subjects</option>
+                            {subjects.map((sub, idx) => (
+                                <option key={idx} value={sub as string}>{sub as string}</option>
+                            ))}
+                        </select>
+                    </div>
 
-                        {/* Sort */}
+                    {/* Sort By */}
+                    <div>
                         <select
                             value={sortBy}
                             onChange={(e) => setSortBy(e.target.value)}
-                            className="border border-gray-300 bg-black text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                            className="w-full px-4 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:bg-white transition-all text-sm"
                         >
                             <option value="createdAt">Newest First</option>
-                            <option value="-createdAt">Oldest First</option>
-                            <option value="topic">topic A-Z</option>
-                            <option value="bestScore">Best Score</option>
-                            <option value="totalAttempts">Most Attempted</option>
+                            <option value="attempts">Most Attempted</option>
                         </select>
                     </div>
                 </div>
             </div>
-    
+
             {/* Quizzes Grid */}
-            {quizzes?.length > 0 ? (
+            {isLoading && quizzes.length === 0 ? (
+                <div className="flex justify-center items-center py-24">
+                    <Loader2 className="w-10 h-10 text-purple-600 animate-spin" />
+                </div>
+            ) : filteredQuizzes.length > 0 ? (
                 <>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {
-                            //@ts-ignore
-                            quizzes.map((quiz) => (
-                                //@ts-ignore
-                                <QuizCard key={quiz._id} quiz={quiz} />
-                            ))}
+                        {filteredQuizzes.map((quiz) => (
+                            <QuizCard key={quiz._id} quiz={quiz} />
+                        ))}
                     </div>
 
                     {/* Pagination */}
-                    {
-                        //@ts-ignore
-                        pagination?.total > 1 && (
-                            <div className="flex items-center justify-center space-x-2">
-                                <button
-                                    onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-                                    disabled={currentPage === 1}
-                                    className="px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                                >
-                                    Previous
-                                </button>
+                    {pagination && pagination.total > 1 && (
+                        <div className="flex items-center justify-center space-x-2 pt-6">
+                            <button
+                                onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+                                disabled={currentPage === 1}
+                                className="px-4 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-200 rounded-xl hover:bg-neutral-100 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm transition-colors"
+                            >
+                                Previous
+                            </button>
 
-                                {Array.from({ length: Math.min(5, pagination?.total || 0) }, (_, i) => {
-                                    const page = i + Math.max(1, currentPage - 2);
-                                    return (
-                                        <button
-                                            key={page}
-                                            onClick={() => setCurrentPage(page)}
-                                            className={`px-3 py-2 text-sm font-medium rounded-md ${currentPage === page
-                                                ? 'text-white bg-purple-600'
-                                                : 'text-gray-700 bg-white border border-gray-300 hover:bg-gray-50'
-                                                }`}
-                                        >
-                                            {page}
-                                        </button>
-                                    );
-                                })}
-
+                            {Array.from({ length: pagination.total }, (_, i) => i + 1).map((page) => (
                                 <button
-                                    onClick={() => setCurrentPage(Math.min(pagination?.total || 0, currentPage + 1))}
-                                    disabled={currentPage === pagination?.total}
-                                    className="px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    key={page}
+                                    onClick={() => setCurrentPage(page)}
+                                    className={`px-4 py-2 text-sm font-medium rounded-xl border transition-colors shadow-sm ${
+                                        currentPage === page
+                                            ? 'bg-purple-600 text-white border-purple-600'
+                                            : 'bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-100'
+                                    }`}
                                 >
-                                    Next
+                                    {page}
                                 </button>
-                            </div>
-                        )}
+                            ))}
+
+                            <button
+                                onClick={() => setCurrentPage(Math.min(pagination.total, currentPage + 1))}
+                                disabled={currentPage === pagination.total}
+                                className="px-4 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-200 rounded-xl hover:bg-neutral-100 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm transition-colors"
+                            >
+                                Next
+                            </button>
+                        </div>
+                    )}
                 </>
             ) : (
                 <EmptyState />
             )}
         </div>
-    )
+    );
 }
 
 // Quiz Card Component
-const QuizCard = ({ quiz }: any) => {
-
+const QuizCard = ({ quiz }: { quiz: QuizItem }) => {
     const hasAttempts = quiz.totalAttempts > 0;
-    const latestAttempt = quiz.attempts?.[quiz?.attempts?.length - 1];
+    const latestAttempt = quiz.attempts?.[quiz.attempts.length - 1];
 
     const getScoreColor = (score: number) => {
-        if (score >= 90) return 'text-green-600 bg-green-100';
-        if (score >= 80) return 'text-blue-600 bg-blue-100';
-        if (score >= 70) return 'text-yellow-600 bg-yellow-100';
-        if (score >= 60) return 'text-orange-600 bg-orange-100';
-        return 'text-red-600 bg-red-100';
+        if (score >= 90) return 'text-emerald-700 bg-emerald-50 border-emerald-200';
+        if (score >= 80) return 'text-blue-700 bg-blue-50 border-blue-200';
+        if (score >= 70) return 'text-amber-700 bg-amber-50 border-amber-200';
+        if (score >= 60) return 'text-orange-700 bg-orange-50 border-orange-200';
+        return 'text-rose-700 bg-rose-50 border-rose-200';
     };
 
     return (
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-            <div className="p-6">
-                {/* Header */}
-                <div className="flex items-start justify-between mb-4">
-                    <div className="flex-1">
-                        <h3 className="text-lg font-semibold text-gray-900 mb-2">{quiz.topic}</h3>
-                        <p className="text-sm text-gray-600">{quiz.document?.topic}</p>
-                        <div className="flex items-center mt-2">
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
-                                {quiz.subject}
-                            </span>
-                        </div>
-                    </div>
-                    <div className="flex items-center">
-                        <Brain className="h-8 w-8 text-purple-500" />
-                    </div>
+        <div className="bg-white border border-neutral-200/80 rounded-2xl p-6 shadow-sm hover:shadow-md hover:border-purple-300 transition-all flex flex-col justify-between group">
+            <div>
+                <div className="flex items-center justify-between mb-4">
+                    {quiz.subject && (
+                        <span className="text-xs font-semibold px-3 py-1 bg-purple-50 text-purple-700 border border-purple-200/80 rounded-full">
+                            {quiz.subject}
+                        </span>
+                    )}
+                    <span className="text-xs text-neutral-500 flex items-center gap-1">
+                        <Calendar className="w-3.5 h-3.5" />
+                        {new Date(quiz.createdAt).toLocaleDateString()}
+                    </span>
                 </div>
 
-                {/* Stats */}
-                <div className="grid grid-cols-2 gap-4 mb-4">
-                    <div className="text-center p-3 bg-gray-50 rounded-lg">
-                        <BookOpen className="h-5 w-5 text-gray-500 mx-auto mb-1" />
-                        <div className="text-lg font-semibold text-gray-900">{quiz?.questions?.length || 0}</div>
-                        <div className="text-xs text-gray-600">Questions</div>
-                    </div>
+                <h3 className="text-xl font-bold text-neutral-900 group-hover:text-purple-600 transition-colors mb-3">
+                    {quiz.topic}
+                </h3>
 
-                    <div className="text-center p-3 bg-gray-50 rounded-lg">
-                        <Target className="h-5 w-5 text-gray-500 mx-auto mb-1" />
-                        <div className="text-lg font-semibold text-gray-900">{quiz.totalAttempts}</div>
-                        <div className="text-xs text-gray-600">Attempts</div>
-                    </div>
+                <div className="flex items-center gap-4 text-sm text-neutral-500 mb-6">
+                    <span className="flex items-center gap-1.5">
+                        <Brain className="w-4 h-4 text-purple-500" />
+                        {quiz.questions?.length || 0} Questions
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                        <Target className="w-4 h-4 text-blue-500" />
+                        {quiz.totalAttempts} Attempts
+                    </span>
                 </div>
 
-                {/* Performance */}
-                {hasAttempts && (
-                    <div className="mb-4">
-                        <div className="flex justify-between items-center mb-2">
-                            <span className="text-sm font-medium text-gray-700">Best Score</span>
-                            <span className={`text-sm font-bold px-2 py-1 rounded ${getScoreColor(quiz.bestScore)}`}>
-                                {quiz.bestScore}%
-                            </span>
-                        </div>
-
-                        <div className="w-full bg-gray-200 rounded-full h-2">
-                            <div
-                                className={`h-2 rounded-full ${quiz.bestScore >= 80 ? 'bg-green-500' :
-                                    quiz.bestScore >= 60 ? 'bg-yellow-500' : 'bg-red-500'
-                                    }`}
-                                style={{ width: `${quiz.bestScore}%` }}
-                            />
-                        </div>
-
-                        <div className="flex justify-between items-center mt-2 text-xs text-gray-500">
-                            <span>Avg: {quiz.averageScore}%</span>
-                            <span>
-                                Last: {new Date(latestAttempt?.completedAt).toLocaleDateString()}
-                            </span>
-                        </div>
+                {hasAttempts && latestAttempt?.score?.percentage !== undefined && (
+                    <div className="mb-6 p-3 bg-neutral-50 border border-neutral-200/80 rounded-xl flex items-center justify-between">
+                        <span className="text-xs text-neutral-500">Latest Score:</span>
+                        <span className={`text-xs font-bold px-2 py-1 rounded border ${getScoreColor(latestAttempt.score.percentage)}`}>
+                            {latestAttempt.score.percentage}%
+                        </span>
                     </div>
                 )}
+            </div>
 
-                {/* Actions */}
-                <div className="flex space-x-2">
+            <div className="flex items-center gap-3 pt-4 border-t border-neutral-100">
+                <Link
+                    href={`/quiz-take/${quiz._id}`}
+                    className="flex-1 flex items-center justify-center px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-medium text-sm rounded-xl transition-colors shadow-sm shadow-purple-500/20"
+                >
+                    <Play className="w-4 h-4 mr-2" />
+                    {hasAttempts ? 'Retake' : 'Start Quiz'}
+                </Link>
+                {hasAttempts && (
                     <Link
-                        href={`/quiz-take/${quiz._id}`}
-                        className="flex-1 inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-white bg-purple-600 rounded-lg hover:bg-purple-700 transition-colors"
+                        href={`/quiz-results/${quiz._id}`}
+                        className="px-4 py-2.5 bg-neutral-50 hover:bg-neutral-100 text-neutral-700 border border-neutral-200 font-medium text-sm rounded-xl transition-colors"
                     >
-                        <Play className="h-4 w-4 mr-2" />
-                        {hasAttempts ? 'Retake' : 'Start'} Quiz
+                        Results
                     </Link>
-
-                    {/* {hasAttempts && (
-                        <Link
-                            href={`/quiz-results/${quiz._id}`}
-                            className="inline-flex items-center px-3 py-2 text-sm font-medium text-purple-700 bg-purple-100 rounded-lg hover:bg-purple-200 transition-colors"
-                        >
-                            <BarChart3 className="h-4 w-4" />
-                        </Link>
-                    )} */}
-                </div>
-
-                {/* Created Date */}
-                <div className="mt-4 pt-4 border-t border-gray-100">
-                    <div className="flex items-center justify-between text-xs text-gray-500">
-                        <div className="flex items-center">
-                            <Calendar className="h-3 w-3 mr-1" />
-                            Created {new Date(quiz.createdAt).toLocaleDateString()}
-                        </div>
-                        {quiz.settings?.timeLimit && (
-                            <div className="flex items-center">
-                                <Clock className="h-3 w-3 mr-1" />
-                                {quiz.settings.timeLimit} min
-                            </div>
-                        )}
-                    </div>
-                </div>
+                )}
             </div>
         </div>
     );
@@ -296,27 +275,18 @@ const QuizCard = ({ quiz }: any) => {
 
 // Empty State Component
 const EmptyState = () => (
-    <div className="text-center py-12 bg-white rounded-lg shadow-sm">
-        <Brain className="mx-auto h-12 w-12 text-gray-400 mb-4" />
-        <h3 className="text-lg font-medium text-gray-900 mb-2">No quizzes yet</h3>
-        <p className="text-gray-600 mb-6">
-            Upload documents to generate AI-powered quizzes and test your knowledge
+    <div className="text-center py-16 bg-white border border-neutral-200/80 rounded-2xl p-8 shadow-sm">
+        <Brain className="w-16 h-16 text-purple-500 mx-auto mb-4 opacity-40" />
+        <h3 className="text-xl font-bold text-neutral-900 mb-2">No quizzes found</h3>
+        <p className="text-neutral-500 mb-6 max-w-md mx-auto">
+            You haven&apos;t generated any quizzes for this document yet, or no quizzes match your search filter.
         </p>
-        <div className="flex flex-col sm:flex-row sm:justify-center space-y-2 sm:space-y-0 sm:space-x-3">
-            <Link
-                href="/documentPage"
-                className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-purple-600 hover:bg-purple-700 transition-colors"
-            >
-                <Plus className="h-4 w-4 mr-2" />
-                Upload Document
-            </Link>
-            <Link
-                href="/documentPage"
-                className="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 transition-colors"
-            >
-                <BookOpen className="h-4 w-4 mr-2" />
-                Browse Documents
-            </Link>
-        </div>
+        <Link
+            href="/documentPage"
+            className="inline-flex items-center px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-medium rounded-xl transition-colors shadow-sm shadow-purple-500/20"
+        >
+            <BookOpen className="w-4 h-4 mr-2" />
+            Go to Documents
+        </Link>
     </div>
 );

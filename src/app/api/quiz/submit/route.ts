@@ -23,12 +23,28 @@ export async function POST(request: NextRequest) {
 
         const id = request.nextUrl.searchParams.get('id');
 
+        // ── Authorization ─────────────────────────────────────────────
         const session = await getServerSession(authOptions);
         const userId = session?.user.id;
+        if (!userId) {
+            return Response.json({
+                success: false,
+                message: "Unauthorized",
+            }, { status: 401 });
+        }
         const user = new mongoose.Types.ObjectId(userId);
 
+        if (!id) {
+            return Response.json({
+                success: false,
+                message: 'Quiz ID is required',
+            }, { status: 400 });
+        }
+
+        // ── IDOR fix: verify quiz belongs to current user ─────────────
         const quiz = await QuizModel.findOne({
             _id: id,
+            user: user,          // ← ownership check
         });
 
         if (!quiz) {
@@ -40,35 +56,35 @@ export async function POST(request: NextRequest) {
 
         // Calculate results
         let correctCount = 0;
-        let totalPoints = 0;
-        let earnedPoints = 0;
 
-        const attemptAnswers = answers.map((userAnswer, index) => {
+        const attemptAnswers = answers.map((userAnswer: string, index: number) => {
             const question = quiz.questions[index];
             if (!question) return null;
 
             const isCorrect = userAnswer === question.correctAnswer;
             if (isCorrect) {
                 correctCount++;
-                earnedPoints += question.points;
             }
-            totalPoints += question.points;
 
             return {
                 questionId: question._id,
                 userAnswer,
                 isCorrect,
-                timeTaken: Math.floor(timeSpent / quiz.questions.length) // Estimate per question
+                timeTaken: Math.floor((timeSpent ?? 0) / quiz.questions.length)
             };
         }).filter(Boolean);
 
         const percentage = Math.round((correctCount / quiz.questions.length) * 100);
-        const feedback = "Temporary feedback..................";
+        const feedback = `You scored ${percentage}%. ${percentage >= 80
+            ? "Excellent work — you have a strong grasp of this material!"
+            : percentage >= 60
+                ? "Good effort! Review the questions you missed and try again."
+                : "Keep studying! Focus on the topics where you struggled and retake the quiz."}`;
 
         // Create attempt record
         const attempt = {
             attemptNumber: quiz.attempts.length + 1,
-            startedAt: new Date(Date.now() - (timeSpent * 1000)),
+            startedAt: new Date(Date.now() - ((timeSpent ?? 0) * 1000)),
             completedAt: new Date(),
             answers: attemptAnswers,
             score: {
@@ -76,7 +92,7 @@ export async function POST(request: NextRequest) {
                 total: quiz.questions.length,
                 percentage
             },
-            timeSpent: timeSpent || 0,
+            timeSpent: timeSpent ?? 0,
             feedback
         };
 
@@ -84,7 +100,7 @@ export async function POST(request: NextRequest) {
         quiz.attempts.push(attempt);
         quiz.totalAttempts += 1;
         quiz.averageScore = Math.round(
-            quiz.attempts.reduce((sum: any, att: any) => sum + att.score.percentage, 0) / quiz.attempts.length
+            quiz.attempts.reduce((sum: number, att: { score: { percentage: number } }) => sum + att.score.percentage, 0) / quiz.attempts.length
         );
         quiz.bestScore = Math.max(quiz.bestScore, percentage);
 
@@ -94,7 +110,12 @@ export async function POST(request: NextRequest) {
             score: attempt.score,
             timeSpent: attempt.timeSpent,
             feedback: attempt.feedback,
-            questions: quiz.questions.map((q: any, index: any) => ({
+            questions: quiz.questions.map((q: {
+                question: string;
+                correctAnswer: string;
+                explanation: string;
+                topic: string;
+            }, index: number) => ({
                 question: q.question,
                 correctAnswer: q.correctAnswer,
                 userAnswer: answers[index],
@@ -107,7 +128,7 @@ export async function POST(request: NextRequest) {
         return Response.json({
             success: true,
             message: 'Quiz completed successfully',
-            data:{ 
+            data: {
                 result,
                 attempt: attempt.attemptNumber
             }

@@ -3,51 +3,58 @@ import Document from '@/components/Document'
 import UploadModal from '@/components/UplaodModal'
 import ApiResponse from '@/types/ApiResponse'
 import { useEffect, useState } from 'react'
-import documentSchema from "@/models/Document"
 
-export default function page() {
+export interface DocumentItem {
+  _id: string;
+  topic?: string;
+  summary?: string;
+  subject?: string;
+  isProcessed?: boolean;
+  status?: string;
+  processingError?: string;
+  createdAt?: string | Date;
+}
 
-  const [documents,setDocuments] = useState<typeof documentSchema[]>([])
-
-
-  const fetchAll = async () => {
-    try {
-      const res = await fetch("/api/get-documents", {
-        method: "GET",
-        headers: {
-          contentType: 'application/json'
-        },
-      })
-      const result: ApiResponse = await res.json()
-      const documentsData = result?.data?.documents
-      if (documentsData) {
-        setDocuments(documentsData)
-      }
-    } catch (e) {
-      console.log("Error fetching documents",e)
-    }
-  }
+export default function Page() {
+  const [documents, setDocuments] = useState<DocumentItem[]>([]);
 
   useEffect(() => {
-    fetchAll();
-  }, [])
+    let ignore = false;
+    async function loadDocuments() {
+      try {
+        const res = await fetch("/api/get-documents");
+        const result: ApiResponse = await res.json();
+        const documentsData = result?.data?.documents;
+        if (!ignore && documentsData && Array.isArray(documentsData)) {
+          setDocuments(documentsData as unknown as DocumentItem[]);
+        }
+      } catch (e) {
+        if (!ignore) console.error("Error fetching documents:", e);
+      }
+    }
+    loadDocuments();
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
-  const handleUploadSuccess = (newDoc: any) => {
-    setDocuments((prev) => [newDoc, ...prev]);
+  const handleUploadSuccess = (newDoc: unknown) => {
+    setDocuments((prev) => [newDoc as DocumentItem, ...prev]);
   };
 
-  const handleProcessSuccess = (updatedDoc: any) => {
+  const handleProcessSuccess = (updatedDoc: unknown) => {
+    const docItem = updatedDoc as DocumentItem;
     setDocuments((prev) => 
-      prev.map((doc: any) => 
-        String(doc._id) === String(updatedDoc._id) 
-          ? { ...doc, ...updatedDoc } 
+      prev.map((doc) => 
+        String(doc._id) === String(docItem._id) 
+          ? { ...doc, ...docItem } 
           : doc
       )
     );
   };
 
   return (
-    <div className="max-h-screen bg-neutral-50 dark:bg-neutral-950 px-4 py-12 md:px-8">
+    <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950 px-4 py-12 md:px-8">
       <div className="max-w-6xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700 ease-out">
         {/* Header Section */}
         <div className="flex flex-col md:flex-row justify-between items-center gap-6 bg-white dark:bg-neutral-900 p-8 rounded-3xl shadow-sm border border-neutral-200/60 dark:border-neutral-800">
@@ -67,7 +74,7 @@ export default function page() {
         {/* Documents Grid view */}
         {documents.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {documents.map((element: any, index: number) => (
+            {documents.map((element: DocumentItem, index: number) => (
               <div
                 key={element._id}
                 className="group animate-in fade-in zoom-in-95 duration-500"
@@ -77,10 +84,10 @@ export default function page() {
                   <Document
                     id={element._id}
                     summary={element.summary || "No summary available yet."}
-                    topic={element.topic}
+                    topic={element.topic || "Untitled"}
                     isProcessed={element.isProcessed}
                     processingError={element.processingError}
-                    onDelete={(id) => setDocuments((prev) => prev.filter((doc: any) => doc._id !== id))}
+                    onDelete={(id) => setDocuments((prev) => prev.filter((doc) => doc._id !== id))}
                   />
                 </div>
               </div>
@@ -97,5 +104,5 @@ export default function page() {
         )}
       </div>
     </div>
-  )
+  );
 }

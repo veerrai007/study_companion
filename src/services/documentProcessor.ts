@@ -1,20 +1,24 @@
-import fs from 'fs/promises'
+import fs from 'fs/promises';
 import mammoth from 'mammoth';
 import PDFParser from 'pdf2json';
-import fss from 'fs'
+
+interface PDFParserInstance {
+    on(event: string, callback: (...args: unknown[]) => void): void;
+    getRawTextContent(): string;
+    loadPDF(filePath: string): void;
+}
 
 class DocumentProcessor {
 
-    async extractText(filePath: string, fileType: string) {
-
+    async extractText(filePath: string, fileType: string): Promise<string> {
         try {
             switch (fileType) {
                 case 'txt':
-                    return await this.extractFromTxt(filePath)
+                    return await this.extractFromTxt(filePath);
                 case 'pdf':
-                    return await this.extractFromPdf(filePath)
+                    return await this.extractFromPdf(filePath);
                 case 'docx':
-                    return await this.extractFromDocx(filePath)
+                    return await this.extractFromDocx(filePath);
                 default:
                     throw new Error(`Unsupported file type: ${fileType}`);
             }
@@ -24,13 +28,13 @@ class DocumentProcessor {
         }
     }
 
-    async extractFromTxt(filePath: string) {
+    async extractFromTxt(filePath: string): Promise<string> {
         const buffer = await fs.readFile(filePath);
         return buffer.toString('utf-8');
     }
 
     async extractFromPdf(filePath: string): Promise<string> {
-        const pdfParser = new (PDFParser as any)(null, 1);
+        const pdfParser = new (PDFParser as unknown as { new (context: null, needRawText: number): PDFParserInstance })(null, 1);
 
         return new Promise((resolve, reject) => {
             pdfParser.on('pdfParser_dataReady', () => {
@@ -38,7 +42,7 @@ class DocumentProcessor {
                 resolve(textContent);
             });
 
-            pdfParser.on('pdfParser_dataError', (error: any) => {
+            pdfParser.on('pdfParser_dataError', (error: unknown) => {
                 reject(error);
             });
 
@@ -46,22 +50,22 @@ class DocumentProcessor {
         });
     }
 
-    async extractFromDocx(filePath: string) {
+    async extractFromDocx(filePath: string): Promise<string> {
         const buffer = await fs.readFile(filePath);
         const result = await mammoth.extractRawText({ buffer });
         return result.value;
     }
 
-    async removeFile(filePath: string) {
-        fss.unlink(filePath, (err) => {
-            if (err) {
-                console.log(err);
-            }
-        })
+    async removeFile(filePath: string): Promise<void> {
+        try {
+            await fs.unlink(filePath);
+        } catch (err) {
+            console.error("Failed to delete temp file:", err);
+        }
     }
 
-    getFileType(mimetype: string) {
-        const typeMap = {
+    getFileType(mimetype: string): string {
+        const typeMap: Record<string, string> = {
             'text/plain': 'txt',
             'application/pdf': 'pdf',
             'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
@@ -70,10 +74,10 @@ class DocumentProcessor {
             'image/png': 'image',
             'image/jpg': 'image'
         };
-        return typeMap[mimetype as keyof typeof typeMap] || 'unknown';
+        return typeMap[mimetype] || 'unknown';
     }
 
-    cleanText(text: string) {
+    cleanText(text: string): string {
         if (!text) return '';
 
         return text
@@ -83,4 +87,5 @@ class DocumentProcessor {
     }
 }
 
-export default new DocumentProcessor();
+const documentProcessor = new DocumentProcessor();
+export default documentProcessor;

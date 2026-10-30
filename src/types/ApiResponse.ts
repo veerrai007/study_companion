@@ -20,7 +20,7 @@ export type Results = {
     score: Score,
     timeSpent: number,
     feedback: string,
-    questions: [Question]
+    questions: Question[]
 }
 
 export type PaginationType = {
@@ -33,12 +33,13 @@ export default interface ApiResponse {
     success?: boolean,
     message?: string,
     data?: {
+        document?: typeof documentSchema,
         documentt?: typeof documentSchema,
-        documents?: [typeof documentSchema],
+        documents?: (typeof documentSchema)[],
         quiz?: typeof quizSchema,
-        quizzes?: [typeof quizSchema],
+        quizzes?: (typeof quizSchema)[],
         attempt?: number,
-        result?: Results
-        pagination?:PaginationType
+        result?: Results,
+        pagination?: PaginationType
     }
 }

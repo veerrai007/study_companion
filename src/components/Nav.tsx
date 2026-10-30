@@ -9,13 +9,14 @@ export default function Nav() {
   const pathname = usePathname()
   const { data: session, status } = useSession()
 
-  const navLinks = [
-    { name: 'Home', href: '/', icon: Home },
-    ...(session ? [
-      { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-      { name: 'Documents', href: '/documentPage', icon: FileText }
-    ] : []),
-  ]
+  const navLinks = session
+    ? [
+        { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+        { name: 'Documents', href: '/documentPage', icon: FileText }
+      ]
+    : [
+        { name: 'Home', href: '/', icon: Home }
+      ]
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/60 backdrop-blur-xl shadow-sm transition-all duration-300">
@@ -23,7 +24,7 @@ export default function Nav() {
         
         {/* Brand Logo */}
         <Link 
-          href="/" 
+          href={session ? "/dashboard" : "/"} 
           className="group flex items-center gap-2.5 transition-all duration-300 hover:scale-105"
         >
           <div className="bg-gradient-to-br from-indigo-500 to-purple-600 p-2 rounded-xl text-white shadow-md group-hover:shadow-lg group-hover:from-indigo-400 group-hover:to-purple-500 transition-all duration-300">

@@ -1,22 +1,62 @@
 import mongoose from "mongoose";
 import { getServerSession } from "next-auth";
-import { NextRequest } from "next/server";
 import { authOptions } from "../auth/[...nextauth]/options";
 import DocumentModel from "@/models/Document";
-import QuizModel from "@/models/Quiz";
+import QuizModel, { IQuizAttempt } from "@/models/Quiz";
 import { dbConnect } from "@/lib/DB";
 
-export async function GET(request: NextRequest) {
+function calculateStudyStreak(activityDates: Date[]): number {
+    if (!activityDates.length) return 0;
+
+    // Convert dates to distinct YYYY-MM-DD set
+    const activeDays = new Set(
+        activityDates.map(d => {
+            const date = new Date(d);
+            return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
+        })
+    );
+
+    const today = new Date();
+    const todayStr = `${today.getUTCFullYear()}-${String(today.getUTCMonth() + 1).padStart(2, '0')}-${String(today.getUTCDate()).padStart(2, '0')}`;
+
+    const yesterday = new Date(today);
+    yesterday.setUTCDate(today.getUTCDate() - 1);
+    const yesterdayStr = `${yesterday.getUTCFullYear()}-${String(yesterday.getUTCMonth() + 1).padStart(2, '0')}-${String(yesterday.getUTCDate()).padStart(2, '0')}`;
+
+    // Streak must include either today or yesterday to be active
+    let checkDate = new Date(today);
+    if (!activeDays.has(todayStr)) {
+        if (!activeDays.has(yesterdayStr)) {
+            return 0; // Streak broken
+        }
+        checkDate = yesterday;
+    }
+
+    let streak = 0;
+    while (true) {
+        const dateStr = `${checkDate.getUTCFullYear()}-${String(checkDate.getUTCMonth() + 1).padStart(2, '0')}-${String(checkDate.getUTCDate()).padStart(2, '0')}`;
+        if (activeDays.has(dateStr)) {
+            streak++;
+            checkDate.setUTCDate(checkDate.getUTCDate() - 1);
+        } else {
+            break;
+        }
+    }
+
+    return streak;
+}
+
+export async function GET() {
     try {
         await dbConnect();
 
         const session = await getServerSession(authOptions);
-        const user = session?.user.id;
+        const user = session?.user?.id;
         
         if (!user) {
             return Response.json({
                 success: false,
-                message: "User not logged in",
+                message: "Unauthorized: User not logged in",
             }, { status: 401 });
         }
 
@@ -27,24 +67,36 @@ export async function GET(request: NextRequest) {
         const totalDocuments = documents.length;
 
         // Fetch recent documents (top 3)
-        const recentDocs = documents.slice(0, 3).map(doc => ({
-            id: doc._id.toString(),
-            title: doc.originalFileName || doc.topic,
-            date: doc.createdAt,
-            pages: doc.pages || Math.floor(Math.random() * 10) + 1, // fallback if pages doesn't exist
-        }));
+        const recentDocs = documents.slice(0, 3).map(doc => {
+            // Estimated pages based on text content if pages field is not explicitly present (~2500 chars/page)
+            const estimatedPages = doc.pages || (doc.content ? Math.max(1, Math.round(doc.content.length / 2500)) : 1);
+            return {
+                id: doc._id.toString(),
+                title: doc.originalFileName || doc.topic || "Untitled Document",
+                date: doc.createdAt,
+                pages: estimatedPages,
+            };
+        });
 
         // Fetch quizzes
         const quizzes = await QuizModel.find({ user: mongooseID });
         const totalQuizzesTaken = quizzes.reduce((acc, quiz) => acc + (quiz.totalAttempts || 0), 0);
         
-        // Calculate average score
+        // Calculate average score & collect activity dates
         let totalScore = 0;
         let scoreCount = 0;
+        const activityDates: Date[] = [];
+
+        documents.forEach(doc => {
+            if (doc.createdAt) activityDates.push(new Date(doc.createdAt));
+        });
+
         quizzes.forEach(quiz => {
+            if (quiz.createdAt) activityDates.push(new Date(quiz.createdAt));
             if (quiz.attempts && quiz.attempts.length > 0) {
-                quiz.attempts.forEach((attempt: any) => {
-                    if (attempt.score && attempt.score.percentage) {
+                quiz.attempts.forEach((attempt: IQuizAttempt) => {
+                    if (attempt.completedAt) activityDates.push(new Date(attempt.completedAt));
+                    if (attempt.score && typeof attempt.score.percentage === 'number') {
                         totalScore += attempt.score.percentage;
                         scoreCount++;
                     }
@@ -53,10 +105,7 @@ export async function GET(request: NextRequest) {
         });
         
         const averageScore = scoreCount > 0 ? Math.round(totalScore / scoreCount) : 0;
-
-        // Calculate study streak (simplified version - just active in last 7 days)
-        // In a real app this would be more complex, comparing consecutive days
-        const studyStreak = Math.floor(Math.random() * 5) + 1; // placeholder for real logic
+        const studyStreak = calculateStudyStreak(activityDates);
 
         return Response.json({
             success: true,

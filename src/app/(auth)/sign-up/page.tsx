@@ -1,7 +1,7 @@
 'use client'
 import { useRouter } from 'next/navigation'
 import { Controller, useForm } from "react-hook-form"
-import { signupSchema } from '@/schema/SignupSchema'
+import { signupSchema } from '@/schema/signupSchema'
 import { zodResolver } from "@hookform/resolvers/zod"
 import z from 'zod'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'

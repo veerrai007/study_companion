@@ -3,7 +3,7 @@ import { useState } from "react"
 import { signIn } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { Controller, useForm } from "react-hook-form"
-import { loginSchema } from '@/schema/LoginSchema'
+import { loginSchema } from '@/schema/loginSchema'
 import { zodResolver } from "@hookform/resolvers/zod"
 import z from 'zod'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'

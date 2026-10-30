@@ -1,6 +1,6 @@
 import UserModel from "@/models/User";
 import { dbConnect } from "@/lib/DB";
-import { signupSchema } from "@/schema/SignupSchema";
+import { signupSchema } from "@/schema/ignupSchema";
 
 export async function POST(request: Request) {
     try {

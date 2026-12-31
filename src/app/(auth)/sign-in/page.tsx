@@ -22,8 +22,8 @@ export default function Page() {
   const form = useForm<z.infer<typeof loginSchema>>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      email: "",
-      password: ""
+      email: "sample@gmail.com",
+      password: "123456"
     },
   })
 
@@ -31,7 +31,7 @@ export default function Page() {
     try {
       setLoading(true);
       const res = await signIn('credentials', {
-        // redirect: false,
+        redirect: false,
         email: data.email,
         password: data.password
       })      
